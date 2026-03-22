@@ -1,0 +1,33 @@
+server:
+  port: 8082
+
+spring:
+  datasource:
+    hikari:
+      connection-init-sql: "SET search_path TO mobile"
+  flyway:
+    schemas: mobile
+    default-schema: mobile
+
+bff:
+  ui-base-url: ${UI_BASE_URL:myapp://}
+  ui-origin: ${UI_ORIGIN:myapp://}
+
+oauth:
+  providers:
+    auth-server:
+      client-id: "spring-boot-mobile-bff"
+      client-secret: "spring-boot-mobile-bff-auth-server-secret"
+      issuer-uri: ${AUTH_SERVER_ISSUER_URI:http://localhost:9000}
+      scopes:
+        - "openid"
+        - "profile"
+        - "email"
+    keycloak:
+      client-id: "spring-boot-mobile-bff"
+      client-secret: "spring-boot-mobile-bff-client-secret"
+      issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/bff}
+      scopes:
+        - "openid"
+        - "profile"
+        - "email"

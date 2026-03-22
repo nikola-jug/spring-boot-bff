@@ -1,0 +1,64 @@
+include:
+  - docker-compose-database.yaml
+services:
+  spring-boot-web-bff:
+    build: .
+    container_name: spring-boot-web-bff
+    depends_on:
+      spring-boot-bff-db:
+        condition: service_healthy
+    ports:
+      - '8080:8080'
+    environment:
+      SPRING_PROFILES_ACTIVE: web
+      DATASOURCE_URL: jdbc:postgresql://spring-boot-bff-db:5432/spring-boot-bff
+      DATASOURCE_USERNAME: spring-boot-bff
+      DATASOURCE_PASSWORD: spring-boot-bff
+      AUTH_SERVER_ISSUER_URI: http://spring-boot-auth-server:9000
+      KEYCLOAK_ISSUER_URI: http://oidc-identity-provider:8081/realms/bff
+      RESOURCE_SERVER_URI: http://spring-boot-resource-server:8090
+      UI_BASE_URL: http://localhost:4200/profile
+      UI_ORIGIN: http://localhost:4200
+    restart: on-failure
+    networks:
+      identity-net:
+        ipv4_address: 10.5.0.16
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://spring-boot-web-bff:8080/actuator/health" ]
+      interval: 15s
+      timeout: 2s
+      retries: 5
+  spring-boot-mobile-bff:
+    build: .
+    container_name: spring-boot-mobile-bff
+    depends_on:
+      spring-boot-bff-db:
+        condition: service_healthy
+    ports:
+      - '8082:8082'
+    environment:
+      SPRING_PROFILES_ACTIVE: mobile
+      DATASOURCE_URL: jdbc:postgresql://spring-boot-bff-db:5432/spring-boot-bff
+      DATASOURCE_USERNAME: spring-boot-bff
+      DATASOURCE_PASSWORD: spring-boot-bff
+      AUTH_SERVER_ISSUER_URI: http://spring-boot-auth-server:9000
+      KEYCLOAK_ISSUER_URI: http://oidc-identity-provider:8081/realms/bff
+      RESOURCE_SERVER_URI: http://spring-boot-resource-server:8090
+      UI_BASE_URL: myapp://
+    restart: on-failure
+    networks:
+      identity-net:
+        ipv4_address: 10.5.0.24
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://spring-boot-mobile-bff:8082/actuator/health" ]
+      interval: 15s
+      timeout: 2s
+      retries: 5
+networks:
+  identity-net:
+    name: identity-net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.5.0.0/16
+          gateway: 10.5.0.1

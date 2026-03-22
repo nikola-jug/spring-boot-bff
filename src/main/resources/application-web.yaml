@@ -1,0 +1,33 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    hikari:
+      connection-init-sql: "SET search_path TO web"
+  flyway:
+    schemas: web
+    default-schema: web
+
+bff:
+  ui-base-url: ${UI_BASE_URL:http://localhost:4200/profile}
+  ui-origin: ${UI_ORIGIN:http://localhost:4200}
+
+oauth:
+  providers:
+    auth-server:
+      client-id: "spring-boot-web-bff"
+      client-secret: "spring-boot-web-bff-auth-server-secret"
+      issuer-uri: ${AUTH_SERVER_ISSUER_URI:http://localhost:9000}
+      scopes:
+        - "openid"
+        - "profile"
+        - "email"
+    keycloak:
+      client-id: "spring-boot-web-bff"
+      client-secret: "spring-boot-web-bff-client-secret"
+      issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/bff}
+      scopes:
+        - "openid"
+        - "profile"
+        - "email"

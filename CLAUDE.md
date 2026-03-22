@@ -9,26 +9,45 @@ Spring Cloud Gateway (WebMVC) acting as the BFF. It is a confidential OAuth2 cli
 ## Commands
 
 ```bash
-./mvnw spring-boot:run    # Start the BFF
+./mvnw spring-boot:run    # Start the BFF (web profile: -Dspring.profiles.active=web)
 ./mvnw test               # Run tests
-./mvnw clean package      # Build JAR
+./mvnw clean package      # Build JAR (required before docker compose build)
+docker compose build      # Build Docker image
+docker compose up -d spring-boot-web-bff    # Start web BFF container
+docker compose up -d spring-boot-mobile-bff # Start mobile BFF container
 ```
 
 ## Key Architecture Decisions
 
-- **WebMVC Gateway, not WebFlux** — uses `spring-cloud-starter-gateway-server-webmvc` (blocking, not reactive). This is intentional; keep new filters/config within the WebMVC model.
-- **JDBC sessions** — authenticated sessions are persisted in PostgreSQL via `spring-boot-starter-session-jdbc`. Spring Session auto-creates `SPRING_SESSION` / `SPRING_SESSION_ATTRIBUTES` tables.
-- **Confidential OAuth2 client** — the BFF holds client credentials and exchanges the authorization code server-side; the Angular/Ionic frontends never see tokens.
+- **WebMVC Gateway, not WebFlux** — uses `spring-cloud-starter-gateway-server-webmvc` (blocking, not reactive). Keep new filters/config within the WebMVC model.
+- **JDBC sessions** — Spring Session JDBC persists sessions in PostgreSQL. Flyway owns the schema (`SPRING_SESSION`/`SPRING_SESSION_ATTRIBUTES` tables). Two profiles: `web` schema and `mobile` schema.
+- **Confidential OAuth2 client** — holds credentials for both Auth Server and Keycloak; exchanges authorization codes server-side. Frontends never see tokens, only the session cookie.
+- **PKCE** — enabled globally via `DefaultOAuth2AuthorizationRequestResolver` with `OAuth2AuthorizationRequestCustomizers.withPkce()`. Applied to all providers (harmless for Keycloak, required for Auth Server which has `requireProofKey=true`).
+- **Two profiles** — `web` (port 8080, `web` DB schema) and `mobile` (port 8082, `mobile` DB schema). Same codebase, different `application-{profile}.yaml`.
+- **Gateway routes** — `/payments/**` and `/profile/**` proxied to the resource server with `TokenRelay=` filter.
 
-## Current State (Scaffold)
+## Session Cookie — SameSite (IMPORTANT)
 
-All behavior is dependency-driven via Spring Boot auto-configuration. Nothing is implemented yet beyond the `@SpringBootApplication` main class:
+The Angular/Ionic frontends are on a **different domain** from the BFF (e.g., `localhost:4200` vs `spring-boot-web-bff:8080`). This requires:
 
-- **No gateway routes** — `application.yaml` only sets `spring.application.name`. Routes, OAuth2 client registration, datasource, and session config all need to be added.
-- **No security config** — no `SecurityFilterChain` bean exists yet.
-- **No Flyway migrations** — `src/main/resources/db/migration/` exists but is empty.
+- `SameSite=None; Secure` on the session cookie — configured via `DefaultCookieSerializer` bean in `BffConfiguration`
+- **HTTPS is required** — Chrome ignores `SameSite=None` without `Secure`. Without HTTPS, Chrome rejects the cookie entirely, causing `ERR_TOO_MANY_REDIRECTS` in the OAuth2 flow (the BFF can't find its session/state on the callback).
+- **`setUseSecureCookie(false)` is a placeholder** — must be changed to `true` once HTTPS is configured for local dev (use `mkcert` to create locally-trusted certs).
 
-When implementing, the key things to add are:
-1. `application.yaml` — datasource, `spring.security.oauth2.client.*`, `spring.cloud.gateway.routes`, `spring.session.store-type: jdbc`
-2. `SecurityConfig` — `SecurityFilterChain` bean for login/logout and route protection
-3. Gateway route/filter config — token relay to downstream Resource Server
+**Next step before this works**: Set up HTTPS on the BFF for local dev.
+
+## Security Configuration
+
+- `SecurityConfiguration` — `SecurityFilterChain` with PKCE resolver, CORS (allowed origin from `bff.ui-origin`), custom `AuthenticationEntryPoint` (returns 401 for JSON requests, redirects to `/login` for browser navigations), `oauth2Login` with `defaultSuccessUrl(uiBaseUrl, true)`.
+- After login, redirects to `bff.ui-base-url` (e.g., `http://localhost:4200/profile`).
+- CORS configured for `bff.ui-origin` with `allowCredentials=true`.
+
+## Configuration Properties
+
+- `bff.ui-base-url` — Angular app URL to redirect to after login (includes path, e.g., `http://localhost:4200/profile`)
+- `bff.ui-origin` — Angular app origin for CORS (e.g., `http://localhost:4200`)
+- `oauth.providers.{key}.{issuerUri,clientId,clientSecret,scopes}` — one entry per IdP; map key is the Spring OAuth2 `registrationId`
+
+## Client Registration (BffConfiguration)
+
+Built programmatically from `OAuthProvidersProperties` via `ClientRegistrations.fromOidcIssuerLocation()`. The `InMemoryClientRegistrationRepository` is registered as a bean; no `spring.security.oauth2.client.*` YAML needed.

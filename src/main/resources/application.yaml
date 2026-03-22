@@ -1,3 +1,24 @@
 spring:
   application:
     name: spring-boot-bff
+  datasource:
+    url: ${DATASOURCE_URL:jdbc:postgresql://localhost:5434/spring-boot-bff}
+    username: ${DATASOURCE_USERNAME:spring-boot-bff}
+    password: ${DATASOURCE_PASSWORD:spring-boot-bff}
+  flyway:
+    enabled: true
+    create-schemas: true
+  session:
+    store-type: jdbc
+    jdbc:
+      initialize-schema: never
+  cloud:
+    gateway:
+      mvc:
+        routes:
+          - id: resource-server
+            uri: ${RESOURCE_SERVER_URI:http://spring-boot-resource-server:8090}
+            predicates:
+              - Path=/payments/**,/profile/**
+            filters:
+              - TokenRelay=
