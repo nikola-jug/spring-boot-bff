@@ -8,10 +8,12 @@ spring:
   flyway:
     schemas: mobile
     default-schema: mobile
+    locations: classpath:db/migration,classpath:db/migration-mobile
 
 bff:
-  ui-base-url: ${UI_BASE_URL:myapp://}
-  ui-origin: ${UI_ORIGIN:myapp://}
+  ui-base-url: ${UI_BASE_URL:myapp://callback}
+  ui-origin: ${UI_ORIGIN:capacitor://localhost,http://localhost,https://localhost}
+  post-logout-redirect-uri: ${POST_LOGOUT_REDIRECT_URI:myapp://callback}
 
 oauth:
   providers:

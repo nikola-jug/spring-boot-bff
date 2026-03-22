@@ -1,0 +1,6 @@
+CREATE TABLE MOBILE_SESSION_EXCHANGE (
+    code       VARCHAR(36)              NOT NULL,
+    session_id CHAR(36)                 NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    CONSTRAINT MOBILE_SESSION_EXCHANGE_PK PRIMARY KEY (code)
+);

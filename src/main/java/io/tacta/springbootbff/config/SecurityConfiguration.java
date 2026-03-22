@@ -1,11 +1,14 @@
 package io.tacta.springbootbff.config;
 
+import io.tacta.springbootbff.auth.MobileAuthenticationSuccessHandler;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
@@ -19,27 +22,41 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
+import java.util.Optional;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfiguration {
 
+    private final Environment env;
+
+    public SecurityConfiguration(Environment env) {
+        this.env = env;
+    }
+
     @Value("${bff.ui-base-url}")
     private String uiBaseUrl;
 
-    @Value("${bff.ui-origin}")
-    private String uiOrigin;
+    @Value("#{'${bff.ui-origin}'.split(',')}")
+    private List<String> uiOrigins;
+
+    @Value("${bff.post-logout-redirect-uri}")
+    private String postLogoutRedirectUri;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                   ClientRegistrationRepository clientRegistrationRepository) throws Exception {
+                                                   ClientRegistrationRepository clientRegistrationRepository,
+                                                   Optional<MobileAuthenticationSuccessHandler> mobileSuccessHandler) throws Exception {
         DefaultOAuth2AuthorizationRequestResolver resolver =
                 new DefaultOAuth2AuthorizationRequestResolver(clientRegistrationRepository, "/oauth2/authorization");
         resolver.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
 
+        if (env.matchesProfiles("mobile")) {
+            http.csrf(AbstractHttpConfigurer::disable);
+        }
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/actuator/health", "/error").permitAll()
+                        .requestMatchers("/actuator/health", "/error", "/session/exchange").permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptions -> exceptions
@@ -52,10 +69,13 @@ public class SecurityConfiguration {
                             }
                         })
                 )
-                .oauth2Login(login -> login
-                        .authorizationEndpoint(auth -> auth.authorizationRequestResolver(resolver))
-                        .defaultSuccessUrl(uiBaseUrl, true)
-                )
+                .oauth2Login(login -> {
+                    login.authorizationEndpoint(auth -> auth.authorizationRequestResolver(resolver));
+                    mobileSuccessHandler.ifPresentOrElse(
+                            handler -> login.successHandler(handler),
+                            () -> login.defaultSuccessUrl(uiBaseUrl, true)
+                    );
+                })
                 .oauth2Client(client -> {})
                 .logout(logout -> logout
                         .logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher("/logout"))
@@ -68,13 +88,13 @@ public class SecurityConfiguration {
     private LogoutSuccessHandler oidcLogoutSuccessHandler(ClientRegistrationRepository clientRegistrationRepository) {
         OidcClientInitiatedLogoutSuccessHandler handler =
                 new OidcClientInitiatedLogoutSuccessHandler(clientRegistrationRepository);
-        handler.setPostLogoutRedirectUri(uiOrigin + "/");
+        handler.setPostLogoutRedirectUri(postLogoutRedirectUri);
         return handler;
     }
 
     private CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(uiOrigin));
+        config.setAllowedOrigins(uiOrigins);
         config.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
