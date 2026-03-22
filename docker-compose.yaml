@@ -22,7 +22,6 @@ services:
       KEYCLOAK_ISSUER_URI: https://oidc-identity-provider:8443/realms/bff
       RESOURCE_SERVER_URI: https://spring-boot-resource-server:8090
       UI_BASE_URL: https://angular-ui-web/profile
-      UI_ORIGIN: https://angular-ui-web
     restart: on-failure
     networks:
       identity-net:

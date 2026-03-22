@@ -11,7 +11,6 @@ spring:
 
 bff:
   ui-base-url: ${UI_BASE_URL:https://angular-ui-web/profile}
-  ui-origin: ${UI_ORIGIN:https://angular-ui-web,https://localhost}
   post-logout-redirect-uri: ${POST_LOGOUT_REDIRECT_URI:https://angular-ui-web/}
 
 oauth:

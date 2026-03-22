@@ -37,7 +37,7 @@ public class SecurityConfiguration {
     @Value("${bff.ui-base-url}")
     private String uiBaseUrl;
 
-    @Value("#{'${bff.ui-origin}'.split(',')}")
+    @Value("${bff.ui-origin:}")
     private List<String> uiOrigins;
 
     @Value("${bff.post-logout-redirect-uri}")
@@ -53,8 +53,11 @@ public class SecurityConfiguration {
 
         if (env.matchesProfiles("mobile")) {
             http.csrf(AbstractHttpConfigurer::disable);
+            http.cors(cors -> cors.configurationSource(corsConfigurationSource()));
+        } else {
+            http.cors(AbstractHttpConfigurer::disable);
         }
-        http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
+        http
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health", "/error", "/session/exchange").permitAll()
                         .anyRequest().authenticated()
