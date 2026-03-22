@@ -24,28 +24,25 @@ docker compose up -d spring-boot-mobile-bff # Start mobile BFF container
 - **Confidential OAuth2 client** — holds credentials for both Auth Server and Keycloak; exchanges authorization codes server-side. Frontends never see tokens, only the session cookie.
 - **PKCE** — enabled globally via `DefaultOAuth2AuthorizationRequestResolver` with `OAuth2AuthorizationRequestCustomizers.withPkce()`. Applied to all providers (harmless for Keycloak, required for Auth Server which has `requireProofKey=true`).
 - **Two profiles** — `web` (port 8080, `web` DB schema) and `mobile` (port 8082, `mobile` DB schema). Same codebase, different `application-{profile}.yaml`.
-- **Gateway routes** — `/payments/**` and `/profile/**` proxied to the resource server with `TokenRelay=` filter.
+- **Gateway routes** — `/api/**` proxied to the resource server with `TokenRelay=` filter. Configured under `spring.cloud.gateway.server.webmvc.routes` (note: not `spring.cloud.gateway.mvc.routes` — the correct key for `spring-cloud-starter-gateway-server-webmvc` is `server.webmvc`).
 
 ## Session Cookie — SameSite (IMPORTANT)
 
-The Angular/Ionic frontends are on a **different domain** from the BFF (e.g., `localhost:4200` vs `spring-boot-web-bff:8080`). This requires:
+The Angular/Ionic frontends are on a **different origin** from the BFF (`https://localhost` vs `https://spring-boot-web-bff:8080`). This requires:
 
-- `SameSite=None; Secure` on the session cookie — configured via `DefaultCookieSerializer` bean in `BffConfiguration`
-- **HTTPS is required** — Chrome ignores `SameSite=None` without `Secure`. Without HTTPS, Chrome rejects the cookie entirely, causing `ERR_TOO_MANY_REDIRECTS` in the OAuth2 flow (the BFF can't find its session/state on the callback).
-- **`setUseSecureCookie(false)` is a placeholder** — must be changed to `true` once HTTPS is configured for local dev (use `mkcert` to create locally-trusted certs).
-
-**Next step before this works**: Set up HTTPS on the BFF for local dev.
+- `SameSite=None; Secure` on the session cookie — configured via `server.servlet.session.cookie.same-site: none` and `server.servlet.session.cookie.secure: true` in `application.yaml`.
+- **HTTPS is mandatory** — Chrome ignores `SameSite=None` without the `Secure` flag. The entire stack runs on HTTPS using mkcert certificates. See the root `README.md` for setup.
 
 ## Security Configuration
 
 - `SecurityConfiguration` — `SecurityFilterChain` with PKCE resolver, CORS (allowed origin from `bff.ui-origin`), custom `AuthenticationEntryPoint` (returns 401 for JSON requests, redirects to `/login` for browser navigations), `oauth2Login` with `defaultSuccessUrl(uiBaseUrl, true)`.
-- After login, redirects to `bff.ui-base-url` (e.g., `http://localhost:4200/profile`).
-- CORS configured for `bff.ui-origin` with `allowCredentials=true`.
+- After login, redirects to `bff.ui-base-url` (e.g., `https://localhost/profile`).
+- CORS configured for `bff.ui-origin` (e.g., `https://localhost`) with `allowCredentials=true`.
 
 ## Configuration Properties
 
-- `bff.ui-base-url` — Angular app URL to redirect to after login (includes path, e.g., `http://localhost:4200/profile`)
-- `bff.ui-origin` — Angular app origin for CORS (e.g., `http://localhost:4200`)
+- `bff.ui-base-url` — Angular app URL to redirect to after login (includes path, e.g., `https://localhost/profile`)
+- `bff.ui-origin` — Angular app origin for CORS (e.g., `https://localhost`)
 - `oauth.providers.{key}.{issuerUri,clientId,clientSecret,scopes}` — one entry per IdP; map key is the Spring OAuth2 `registrationId`
 
 ## Client Registration (BffConfiguration)

@@ -18,7 +18,7 @@ oauth:
     auth-server:
       client-id: "spring-boot-mobile-bff"
       client-secret: "spring-boot-mobile-bff-auth-server-secret"
-      issuer-uri: ${AUTH_SERVER_ISSUER_URI:http://localhost:9000}
+      issuer-uri: ${AUTH_SERVER_ISSUER_URI:https://spring-boot-auth-server:9000}
       scopes:
         - "openid"
         - "profile"
@@ -26,7 +26,7 @@ oauth:
     keycloak:
       client-id: "spring-boot-mobile-bff"
       client-secret: "spring-boot-mobile-bff-client-secret"
-      issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/bff}
+      issuer-uri: ${KEYCLOAK_ISSUER_URI:https://oidc-identity-provider:8443/realms/bff}
       scopes:
         - "openid"
         - "profile"

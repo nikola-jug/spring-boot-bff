@@ -10,15 +10,15 @@ spring:
     default-schema: web
 
 bff:
-  ui-base-url: ${UI_BASE_URL:http://localhost:4200/profile}
-  ui-origin: ${UI_ORIGIN:http://localhost:4200}
+  ui-base-url: ${UI_BASE_URL:https://localhost/profile}
+  ui-origin: ${UI_ORIGIN:https://localhost}
 
 oauth:
   providers:
     auth-server:
       client-id: "spring-boot-web-bff"
       client-secret: "spring-boot-web-bff-auth-server-secret"
-      issuer-uri: ${AUTH_SERVER_ISSUER_URI:http://localhost:9000}
+      issuer-uri: ${AUTH_SERVER_ISSUER_URI:https://spring-boot-auth-server:9000}
       scopes:
         - "openid"
         - "profile"
@@ -26,7 +26,7 @@ oauth:
     keycloak:
       client-id: "spring-boot-web-bff"
       client-secret: "spring-boot-web-bff-client-secret"
-      issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/bff}
+      issuer-uri: ${KEYCLOAK_ISSUER_URI:https://oidc-identity-provider:8443/realms/bff}
       scopes:
         - "openid"
         - "profile"

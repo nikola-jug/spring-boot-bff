@@ -1,3 +1,14 @@
+server:
+  ssl:
+    certificate: "file:/certs/cert.pem"
+    certificate-private-key: "file:/certs/key.pem"
+  servlet:
+    session:
+      cookie:
+        secure: true
+        same-site: none
+  forward-headers-strategy: framework
+
 spring:
   application:
     name: spring-boot-bff
@@ -14,11 +25,12 @@ spring:
       initialize-schema: never
   cloud:
     gateway:
-      mvc:
-        routes:
-          - id: resource-server
-            uri: ${RESOURCE_SERVER_URI:http://spring-boot-resource-server:8090}
-            predicates:
-              - Path=/payments/**,/profile/**
-            filters:
-              - TokenRelay=
+      server:
+        webmvc:
+          routes:
+            - id: resource-server
+              uri: ${RESOURCE_SERVER_URI:https://spring-boot-resource-server:8090}
+              predicates:
+                - Path=/api/**
+              filters:
+                - TokenRelay=
